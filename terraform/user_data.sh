@@ -3,28 +3,44 @@ exec > >(tee /var/log/user-data.log|logger -t user-data -s 2>/dev/console) 2>&1
 
 echo "Starting user_data setup for AI Inference Endpoint"
 
-# Ensure docker is running (pre-installed on DL AMI)
-systemctl enable docker
-systemctl start docker
+INSTANCE_TYPE="${instance_type}"
 
-# Pull the vLLM image
-docker pull vllm/vllm-openai:latest
+if [ "$INSTANCE_TYPE" = "g4dn.xlarge" ]; then
+    echo "Configuring for GPU (vLLM)..."
+    # Ensure docker is running (pre-installed on DL AMI)
+    systemctl enable docker
+    systemctl start docker
 
-export HF_TOKEN="${hf_token}"
-MODEL="${model_id}"
+    # Pull the vLLM image
+    docker pull vllm/vllm-openai:latest
 
-# Run vLLM with OpenAI compatible server
-docker run -d --name vllm \
-  --runtime nvidia --gpus all \
-  --restart unless-stopped \
-  -e HF_TOKEN=$HF_TOKEN \
-  -v /opt/huggingface:/root/.cache/huggingface \
-  -p 8000:8000 \
-  --ipc=host \
-  vllm/vllm-openai:latest \
-  --model $MODEL \
-  --max-model-len 2048 \
-  --gpu-memory-utilization 0.90 \
-  --host 0.0.0.0
+    export HF_TOKEN="${hf_token}"
+    MODEL="${model_id}"
 
-echo "vLLM container started with model $MODEL"
+    # Run vLLM with OpenAI compatible server
+    docker run -d --name vllm \
+      --runtime nvidia --gpus all \
+      --restart unless-stopped \
+      -e HF_TOKEN=$HF_TOKEN \
+      -v /opt/huggingface:/root/.cache/huggingface \
+      -p 8000:8000 \
+      --ipc=host \
+      vllm/vllm-openai:latest \
+      --model $MODEL \
+      --max-model-len 2048 \
+      --gpu-memory-utilization 0.90 \
+      --host 0.0.0.0
+
+    echo "vLLM container started with model $MODEL"
+else
+    echo "Configuring for CPU Fallback (LightGBM)..."
+    # Update and install system dependencies for ML
+    dnf update -y
+    dnf install -y python3 python3-pip
+    
+    # Pre-install ML packages
+    pip3 install --upgrade pip
+    pip3 install lightgbm scikit-learn pandas numpy kaggle
+    
+    echo "CPU dependencies installed successfully"
+fi

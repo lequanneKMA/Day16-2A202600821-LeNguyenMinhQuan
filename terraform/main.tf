@@ -182,6 +182,15 @@ data "aws_ami" "deep_learning" {
   }
 }
 
+data "aws_ami" "al2023" {
+  most_recent = true
+  owners      = ["amazon"]
+  filter {
+    name   = "name"
+    values = ["al2023-ami-*-x86_64"]
+  }
+}
+
 resource "aws_iam_role" "ai_role" {
   name = "ai-inference-role-${random_id.id.hex}"
 
@@ -205,8 +214,8 @@ resource "aws_iam_instance_profile" "ai_profile" {
 }
 
 resource "aws_instance" "gpu_node" {
-  ami                    = data.aws_ami.deep_learning.id
-  instance_type          = "g4dn.xlarge" 
+  ami                    = var.instance_type == "g4dn.xlarge" ? data.aws_ami.deep_learning.id : data.aws_ami.al2023.id
+  instance_type          = var.instance_type
   subnet_id              = aws_subnet.private[0].id
   vpc_security_group_ids = [aws_security_group.gpu_sg.id]
   key_name               = aws_key_pair.lab_key.key_name
@@ -218,8 +227,9 @@ resource "aws_instance" "gpu_node" {
   }
 
   user_data = templatefile("${path.module}/user_data.sh", {
-    hf_token = var.hf_token
-    model_id = var.model_id
+    hf_token      = var.hf_token
+    model_id      = var.model_id
+    instance_type = var.instance_type
   })
 
   tags = { Name = "AI-Inference-Node" }

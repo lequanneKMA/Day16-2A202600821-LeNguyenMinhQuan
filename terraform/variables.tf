@@ -16,3 +16,9 @@ variable "model_id" {
   type        = string
   default     = "google/gemma-4-E2B-it"
 }
+
+variable "instance_type" {
+  description = "EC2 Instance Type"
+  type        = string
+  default     = "t3.micro" # Set to t3.micro to satisfy Free Tier policy
+}
